@@ -7,9 +7,8 @@
     "build": "next build",
     "build:cf": "opennextjs-cloudflare build",
     "typecheck": "tsc --noEmit",
-    "lint": "pnpm lint:next && pnpm lint:eslint && pnpm lint:markuplint",
-    "lint:next": "next lint",
-    "lint:eslint": "eslint . --ext .js,.jsx,.ts,.tsx,.mjs",
+    "lint": "pnpm lint:eslint && pnpm lint:markuplint",
+    "lint:eslint": "eslint .",
     "lint:markuplint": "markuplint \"./src/**/*.{jsx,tsx}\"",
     "login": "wrangler login",
     "login:whoami": "wrangler whoami --json | jq -er '.accounts[0].name'",
@@ -27,10 +26,8 @@
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.3",
     "@markuplint/jsx-parser": "^4.7.23",
     "@markuplint/react-spec": "^4.5.23",
-    "@next/eslint-plugin-next": "^15.5.18",
     "@tailwindcss/postcss": "^4.2.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.14",
