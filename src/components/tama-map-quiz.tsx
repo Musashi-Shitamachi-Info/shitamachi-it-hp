@@ -24,14 +24,6 @@ type CityShape = {
   centroid: [number, number];
 };
 
-type QuizResult = {
-  code: string;
-  /** 正解するまでに間違えた回数 */
-  misses: number;
-};
-
-const QUESTION_COUNT = 10;
-
 const MAP_WIDTH = 800;
 const MAP_PADDING = 8;
 
@@ -64,44 +56,40 @@ function shuffle<T>(items: readonly T[]): T[] {
   return result;
 }
 
+/** 26市を一巡するまで同じ市を出さないよう、シャッフルした出題待ちの列から順に取り出す */
+function drawNext(queue: CityShape[], current: CityShape | null): [CityShape, CityShape[]] {
+  let next = queue.length > 0 ? queue : shuffle(quizCities);
+  // 一巡して並べ直したときに、直前と同じ市が続かないようにする
+  if (next[0].code === current?.code) next = [...next.slice(1), next[0]];
+  return [next[0], next.slice(1)];
+}
+
 const buttonClass = "bg-gradient-to-r from-red-500 to-red-600 text-white px-6 py-2 sm:py-3 rounded-full font-bold hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 shadow-lg cursor-pointer";
 
 export default function TamaMapQuiz() {
-  // 出題順はランダムなので、SSR とのハイドレーション不一致を避けるためスタート時に決める
-  const [questions, setQuestions] = useState<CityShape[]>([]);
-  const [index, setIndex] = useState(0);
+  // 出題はランダムなので、SSR とのハイドレーション不一致を避けるためスタート時に決める
+  const [target, setTarget] = useState<CityShape | null>(null);
+  const [queue, setQueue] = useState<CityShape[]>([]);
   const [wrongCodes, setWrongCodes] = useState<string[]>([]);
   const [isSolved, setIsSolved] = useState(false);
-  const [results, setResults] = useState<QuizResult[]>([]);
 
-  const isStarted = questions.length > 0;
-  const isFinished = isStarted && index >= questions.length;
-  const target = isStarted && !isFinished ? questions[index] : undefined;
   const lastWrong = wrongCodes.length > 0 ? cities.find((city) => city.code === wrongCodes[wrongCodes.length - 1]) : undefined;
-  const perfectCount = results.filter((r) => r.misses === 0).length;
 
-  const start = () => {
-    setQuestions(shuffle(quizCities).slice(0, QUESTION_COUNT));
-    setIndex(0);
+  const next = () => {
+    const [nextTarget, nextQueue] = drawNext(queue, target);
+    setTarget(nextTarget);
+    setQueue(nextQueue);
     setWrongCodes([]);
     setIsSolved(false);
-    setResults([]);
   };
 
   const judge = (city: CityShape) => {
     if (!target || isSolved || !city.quiz || wrongCodes.includes(city.code)) return;
     if (city.code === target.code) {
       setIsSolved(true);
-      setResults((prev) => [...prev, { code: target.code, misses: wrongCodes.length }]);
     } else {
       setWrongCodes((prev) => [...prev, city.code]);
     }
-  };
-
-  const next = () => {
-    setWrongCodes([]);
-    setIsSolved(false);
-    setIndex((prev) => prev + 1);
   };
 
   const fillClass = (city: CityShape): string => {
@@ -120,7 +108,7 @@ export default function TamaMapQuiz() {
   const labels = cities
     .filter((city) => labeledCodes.has(city.code))
     .map((city) => (
-      <text key={city.code} x={city.centroid[0]} y={city.centroid[1]} textAnchor="middle" dominantBaseline="central" className="fill-gray-900 text-[15px] font-bold pointer-events-none" stroke="white" strokeWidth={3} paintOrder="stroke">
+      <text key={city.code} x={city.centroid[0]} y={city.centroid[1]} textAnchor="middle" dominantBaseline="central" className="fill-gray-900 text-[32px] sm:text-[24px] lg:text-[16px] font-bold pointer-events-none" stroke="white" strokeWidth={4} paintOrder="stroke">
         {city.name}
       </text>
     ));
@@ -128,15 +116,17 @@ export default function TamaMapQuiz() {
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
       <div className="bg-tasman-100 px-4 py-4 sm:py-6 text-center">
-        {!isStarted && (
+        {!target && (
           <>
             <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-2">この市はどこでしょう？</p>
             <p className="text-sm sm:text-base text-gray-600 mb-4">
-              多摩地区の26市からランダムに{QUESTION_COUNT}問出題します。
+              <span className="inline-block">多摩地区の26市から</span>
+              <span className="inline-block">ランダムに出題します。</span>
               <br />
-              正解だと思う場所を地図でクリックしてください。
+              <span className="inline-block">正解だと思う場所を</span>
+              <span className="inline-block">地図でクリックしてください。</span>
             </p>
-            <button type="button" onClick={start} className={buttonClass}>
+            <button type="button" onClick={next} className={buttonClass}>
               スタート
             </button>
           </>
@@ -144,37 +134,27 @@ export default function TamaMapQuiz() {
 
         {target && (
           <>
-            <p className="text-sm text-gray-600 mb-1">
-              第{index + 1}問 / 全{questions.length}問
+            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-3">
+              <span className="inline-block">「{target.name}」は</span>
+              <span className="inline-block">どこでしょう？</span>
             </p>
-            <p className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-3">「{target.name}」はどこでしょう？</p>
             <div className="min-h-12 flex flex-wrap items-center justify-center gap-3" aria-live="polite">
               {isSolved ? (
                 <>
                   <p className="text-lg sm:text-xl font-bold text-tasman-700">正解です！{wrongCodes.length === 0 ? "🎉" : ""}</p>
                   <button type="button" onClick={next} className={buttonClass}>
-                    {index + 1 < questions.length ? "次の問題へ" : "結果を見る"}
+                    次の問題へ
                   </button>
                 </>
               ) : lastWrong ? (
-                <p className="text-lg sm:text-xl font-bold text-pearl-bush-700">残念！そこは{lastWrong.name}です</p>
+                <p className="text-lg sm:text-xl font-bold text-pearl-bush-700">
+                  <span className="inline-block">残念！</span>
+                  <span className="inline-block">そこは{lastWrong.name}です</span>
+                </p>
               ) : (
                 <p className="text-lg sm:text-xl font-bold text-gray-600">地図をクリックしてみてください</p>
               )}
             </div>
-          </>
-        )}
-
-        {isFinished && (
-          <>
-            <p className="text-sm text-gray-600 mb-1">結果</p>
-            <p className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">
-              一発正解 {perfectCount} / {questions.length} 問
-            </p>
-            <p className="text-sm sm:text-base text-gray-600 mb-4">{perfectCount === questions.length ? "全問一発正解！多摩マスターです！" : perfectCount >= questions.length * 0.7 ? "なかなかの多摩通です！" : "地図を見て覚えてみましょう！"}</p>
-            <button type="button" onClick={start} className={buttonClass}>
-              もう一度挑戦する
-            </button>
           </>
         )}
       </div>
@@ -184,7 +164,6 @@ export default function TamaMapQuiz() {
           {areas}
           {labels}
         </svg>
-        <p className="text-xs text-gray-500 text-right mt-1">※ 灰色の地域（西多摩郡の町村）は出題対象外です</p>
       </div>
     </div>
   );
