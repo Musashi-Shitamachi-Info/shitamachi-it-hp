@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { geoMercator, geoPath } from "d3-geo";
-import type { Feature, FeatureCollection, MultiPolygon, Polygon } from "geojson";
+import { Mercator } from "@visx/geo";
+import type { FeatureCollection, MultiPolygon, Polygon } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 
@@ -16,34 +16,13 @@ type CityProperties = {
   quiz: boolean;
 };
 
-type CityShape = {
-  code: string;
-  name: string;
-  quiz: boolean;
-  path: string;
-  centroid: [number, number];
-};
-
 const MAP_WIDTH = 800;
+const MAP_HEIGHT = 600;
 const MAP_PADDING = 8;
 
-// 地図データは静的なので、パスの計算はモジュール読み込み時に一度だけ行う
 const topology = tamaTopology as unknown as Topology<{ tama: GeometryCollection<CityProperties> }>;
 const collection = feature(topology, topology.objects.tama) as FeatureCollection<Polygon | MultiPolygon, CityProperties>;
-
-const projection = geoMercator().fitWidth(MAP_WIDTH - MAP_PADDING * 2, collection);
-const pathGenerator = geoPath(projection);
-const [[, minY], [, maxY]] = pathGenerator.bounds(collection);
-const MAP_HEIGHT = Math.ceil(maxY - minY) + MAP_PADDING * 2;
-projection.translate([projection.translate()[0] + MAP_PADDING, projection.translate()[1] - minY + MAP_PADDING]);
-
-const cities: CityShape[] = collection.features.map((f: Feature<Polygon | MultiPolygon, CityProperties>) => ({
-  code: f.properties.code,
-  name: f.properties.name,
-  quiz: f.properties.quiz,
-  path: pathGenerator(f) ?? "",
-  centroid: pathGenerator.centroid(f),
-}));
+const cities: CityProperties[] = collection.features.map((f) => f.properties);
 
 const quizCities = cities.filter((city) => city.quiz);
 
@@ -57,7 +36,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 }
 
 /** 26市を一巡するまで同じ市を出さないよう、シャッフルした出題待ちの列から順に取り出す */
-function drawNext(queue: CityShape[], current: CityShape | null): [CityShape, CityShape[]] {
+function drawNext(queue: CityProperties[], current: CityProperties | null): [CityProperties, CityProperties[]] {
   let next = queue.length > 0 ? queue : shuffle(quizCities);
   // 一巡して並べ直したときに、直前と同じ市が続かないようにする
   if (next[0].code === current?.code) next = [...next.slice(1), next[0]];
@@ -68,8 +47,8 @@ const buttonClass = "bg-gradient-to-r from-red-500 to-red-600 text-white px-6 py
 
 export default function TamaMapQuiz() {
   // 出題はランダムなので、SSR とのハイドレーション不一致を避けるためスタート時に決める
-  const [target, setTarget] = useState<CityShape | null>(null);
-  const [queue, setQueue] = useState<CityShape[]>([]);
+  const [target, setTarget] = useState<CityProperties | null>(null);
+  const [queue, setQueue] = useState<CityProperties[]>([]);
   const [wrongCodes, setWrongCodes] = useState<string[]>([]);
   const [isSolved, setIsSolved] = useState(false);
 
@@ -83,7 +62,7 @@ export default function TamaMapQuiz() {
     setIsSolved(false);
   };
 
-  const judge = (city: CityShape) => {
+  const judge = (city: CityProperties) => {
     if (!target || isSolved || !city.quiz || wrongCodes.includes(city.code)) return;
     if (city.code === target.code) {
       setIsSolved(true);
@@ -92,7 +71,7 @@ export default function TamaMapQuiz() {
     }
   };
 
-  const fillClass = (city: CityShape): string => {
+  const fillClass = (city: CityProperties): string => {
     if (!city.quiz) return "fill-gray-200";
     if (isSolved && city.code === target?.code) return "fill-emerald-500";
     if (wrongCodes.includes(city.code)) return "fill-pearl-bush-300 cursor-not-allowed";
@@ -102,16 +81,6 @@ export default function TamaMapQuiz() {
 
   // 間違えた市と正解した市は、地図上に名前を表示する
   const labeledCodes = new Set([...wrongCodes, ...(isSolved && target ? [target.code] : [])]);
-
-  // markuplint の JSX パーサーが svg 内の式に書いた要素を誤検出するため、要素の配列は JSX の外で作る
-  const areas = cities.map((city) => <path key={city.code} d={city.path} className={`${fillClass(city)} stroke-white transition-colors duration-200`} strokeWidth={1.5} strokeLinejoin="round" onClick={() => judge(city)} />);
-  const labels = cities
-    .filter((city) => labeledCodes.has(city.code))
-    .map((city) => (
-      <text key={city.code} x={city.centroid[0]} y={city.centroid[1]} textAnchor="middle" dominantBaseline="central" className="fill-gray-900 text-[32px] sm:text-[24px] lg:text-[16px] font-bold pointer-events-none" stroke="white" strokeWidth={4} paintOrder="stroke">
-        {city.name}
-      </text>
-    ));
 
   return (
     <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
@@ -161,8 +130,38 @@ export default function TamaMapQuiz() {
 
       <div className="p-2 sm:p-4">
         <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} className="w-full h-auto max-h-[65vh] select-none" aria-label="東京都多摩地区の地図">
-          {areas}
-          {labels}
+          <Mercator
+            data={collection.features}
+            fitExtent={[
+              [
+                [MAP_PADDING, MAP_PADDING],
+                [MAP_WIDTH - MAP_PADDING, MAP_HEIGHT - MAP_PADDING],
+              ],
+              // visx の型は Feature 1つしか受け付けないが、内部の d3-geo は FeatureCollection も扱える
+              // @ts-expect-error: 全市町村が収まるよう FeatureCollection を渡す
+              collection,
+            ]}
+          >
+            {({ features }) => {
+              // markuplint の JSX パーサーが svg 内の式に書いた要素を誤検出するため、要素の配列は JSX の外で作る
+              const areas = features.map(({ feature: { properties: city }, path }) => (
+                <path key={city.code} d={path ?? ""} className={`${fillClass(city)} stroke-white transition-colors duration-200`} strokeWidth={1.5} strokeLinejoin="round" onClick={() => judge(city)} />
+              ));
+              const labels = features
+                .filter(({ feature: { properties: city } }) => labeledCodes.has(city.code))
+                .map(({ feature: { properties: city }, centroid: [x, y] }) => (
+                  <text key={city.code} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="fill-gray-900 text-[32px] sm:text-[24px] lg:text-[16px] font-bold pointer-events-none" stroke="white" strokeWidth={4} paintOrder="stroke">
+                    {city.name}
+                  </text>
+                ));
+              return (
+                <>
+                  {areas}
+                  {labels}
+                </>
+              );
+            }}
+          </Mercator>
         </svg>
       </div>
     </div>

@@ -19,7 +19,7 @@
   "dependencies": {
     "@next/third-parties": "^16.0.0",
     "@opennextjs/cloudflare": "^1.16.5",
-    "d3-geo": "^3.1.2",
+    "@visx/geo": "^4.0.0",
     "next": "^16.0.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
@@ -29,7 +29,6 @@
     "@markuplint/jsx-parser": "^4.7.23",
     "@markuplint/react-spec": "^4.5.23",
     "@tailwindcss/postcss": "^4.2.0",
-    "@types/d3-geo": "^3.1.1",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.14",
