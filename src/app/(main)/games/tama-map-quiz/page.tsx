@@ -22,7 +22,7 @@ const breadcrumbJsonLd = {
       "@type": "ListItem",
       position: 2,
       name: "多摩地区 地図クイズ",
-      item: `${BASE_URL}/quiz`,
+      item: `${BASE_URL}/games/tama-map-quiz`,
     },
   ],
 };
