@@ -1,59 +1,37 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+@AGENTS.md
 
-## Project Overview
+## プロジェクト概要
 
-This is a Next.js website for "武蔵下町情報舎" (Musashi Shimomachi Information House), a local IT support business serving the Tama region in Japan. The site is configured for static export deployment and features a single-page landing page with sections for services, strengths, target areas, and contact information.
+武蔵下町情報舎（多摩地域の中小企業・個人事業主向け IT サポート）の公式サイト。公開ドメインは `shitamachi-it.work`。
 
-## Commands
+- Next.js（App Router）+ React 19 + TypeScript + Tailwind CSS 4
+- `output: "standalone"` でビルドし、OpenNext（`@opennextjs/cloudflare`）で Cloudflare Workers にデプロイする
+- セットアップ、コマンド一覧、デプロイ手順は README.md を参照
 
-### Development
-- `npm run dev` - Start development server (opens at http://localhost:3000)
-- `npm run build` - Build the project for production (static export)
-- `npm run start` - Serve the built static files using serve
-- `npm run lint` - Run ESLint to check code quality
+## コマンド
 
-### Build Process
-The project uses Next.js static export (`output: "export"`) which generates static HTML files in the `out/` directory. Images are unoptimized for static hosting compatibility.
+- パッケージ管理は pnpm を使う（npm は使わない）。Node.js と pnpm のバージョンは `mise.toml` で揃える
+- 変更後の確認: `pnpm typecheck` と `pnpm lint`（ESLint + markuplint）。必要に応じて `pnpm build`
+- `pnpm run deploy` は本番に反映されるため、ユーザーに頼まれたときだけ実行する（`pnpm deploy` は pnpm 自体の別コマンドなので `run` を付ける）
 
-## Architecture
+## 構成
 
-### Project Structure
-- `src/app/` - Next.js App Router structure
-  - `layout.tsx` - Root layout with Japanese font (Noto Sans JP) and global Header
-  - `page.tsx` - Main landing page with all sections
-  - `globals.css` - Global styles
-- `src/components/` - Reusable React components
-  - `header.tsx` - Navigation header with anchor links
-- `public/` - Static assets (SVG icons)
+- `src/app/layout.tsx`: ルートレイアウト（Noto Sans JP、Google Tag Manager、フッター）
+- `src/app/(main)/`: ヘッダー付きのページ群
+  - `page.tsx`: トップ（ランディングページ）
+  - `work/`: 実績、`privacy/`: プライバシーポリシー
+  - `games/tama-map-quiz/`: 多摩地区の地図クイズ（`/games` 自体は一覧ページを作るまで 404）
+- `src/app/links/`: ヘッダーなしのリンク集ページ
+- `src/app/sitemap.ts`: サイトマップ。ページを追加したらここにも足す
+- `src/components/`: コンポーネント
+- `src/constants/`: `BASE_URL` などの定数
+- `src/data/tama.json`: 地図クイズ用の TopoJSON。`scripts/build-tama-map.sh` で国土数値情報から生成する
 
-### Key Technologies
-- **Next.js 15.3.5** with App Router
-- **React 19** 
-- **TypeScript**
-- **Tailwind CSS 4** for styling
-- **Noto Sans JP** Google Font for Japanese text
-- **Static Export** for deployment
+## 実装の決まり
 
-### Styling Approach
-- Uses Tailwind CSS with gradient backgrounds and responsive design
-- Japanese language support with proper font fallbacks
-- Smooth scrolling navigation between sections
-- Hover effects and transitions throughout
-
-### Content Structure
-The main page (`src/app/page.tsx`) contains:
-- Hero section with call-to-action
-- Services section (4 service cards)
-- Strengths section (3 strength cards)
-- Target area section (coverage map)
-- About section
-- Contact section
-
-Navigation is handled by the Header component with smooth scroll anchor links to page sections.
-
-## Language and Localization
-- Primary language: Japanese (`lang="ja"`)
-- Content is focused on IT services for local businesses in the Tama region
-- Font configuration includes Japanese-specific fallbacks for optimal rendering
+- 独自の色（`pearl-bush` / `tasman` / `mischka`）は `src/app/globals.css` の `@theme` で定義している
+- 日本語の文章が狭い画面で不自然に折り返さないよう、意味のまとまりごとに `<span className="inline-block">` で囲む
+- markuplint は JSX の式の中（`.map` など）に書いた SVG 要素を誤検出することがある。要素の配列を JSX の外で作ってから埋め込むと回避できる。visx などのコンポーネントは `.markuplintrc` の `pretenders` で HTML/SVG 要素として扱わせる
+- 地図データの出典は、国土数値情報の利用規約の記載例に従って表示する（クイズページを参照）
