@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import TamaMapQuiz from "@/components/tama-map-quiz";
 import { BASE_URL } from "@/constants";
 
+/** 国土数値情報 行政区域データ（N03）のページ。出典の書き方は国土数値情報の利用規約に従う */
+const SOURCE_URL = "https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2026.html";
+
 export const metadata: Metadata = {
   title: "多摩地区 地図クイズ",
   description: "出題された市は地図のどこ？東京都多摩地区の26市の場所を当てる地図クイズです。",
@@ -43,19 +46,29 @@ export default function QuizPage() {
 
           <TamaMapQuiz />
 
-          <p className="text-xs text-gray-500 mt-6 text-center leading-relaxed">
-            <span className="inline-block">出典：「国土数値情報（行政区域データ）」</span>
-            <span className="inline-block">（国土交通省）</span>
-            <span className="inline-block">
-              （
-              <a href="https://nlftp.mlit.go.jp/ksj/" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
-                https://nlftp.mlit.go.jp/ksj/
-              </a>
-              ）を加工して作成
-            </span>
-          </p>
+          <div className="text-xs text-gray-500 mt-6 text-center leading-relaxed space-y-1">
+            <p>
+              <span className="inline-block">出典：国土交通省</span>
+              <span className="inline-block">国土数値情報ダウンロードサイト</span>
+              （<SourceLink />）
+            </p>
+            <p>
+              <span className="inline-block">「国土数値情報（行政区域データ）」</span>
+              <span className="inline-block">（国土交通省）</span>
+              （<SourceLink />）
+              <span className="inline-block">をもとに武蔵下町情報舎作成</span>
+            </p>
+          </div>
         </div>
       </section>
     </main>
+  );
+}
+
+function SourceLink() {
+  return (
+    <a href={SOURCE_URL} className="text-blue-600 hover:underline break-all" target="_blank" rel="noopener noreferrer">
+      {SOURCE_URL}
+    </a>
   );
 }
