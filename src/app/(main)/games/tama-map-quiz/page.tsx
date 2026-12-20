@@ -50,25 +50,19 @@ export default function QuizPage() {
             <p>
               <span className="inline-block">出典：国土交通省</span>
               <span className="inline-block">国土数値情報ダウンロードサイト</span>
-              （<SourceLink />）
+              （
+              <a href={SOURCE_URL} className="text-blue-600 hover:underline break-all" target="_blank" rel="noopener noreferrer">
+                {SOURCE_URL}
+              </a>
+              ）
             </p>
             <p>
               <span className="inline-block">「国土数値情報（行政区域データ）」</span>
-              <span className="inline-block">（国土交通省）</span>
-              （<SourceLink />）
-              <span className="inline-block">をもとに武蔵下町情報舎作成</span>
+              <span className="inline-block">（国土交通省）をもとに武蔵下町情報舎作成</span>
             </p>
           </div>
         </div>
       </section>
     </main>
-  );
-}
-
-function SourceLink() {
-  return (
-    <a href={SOURCE_URL} className="text-blue-600 hover:underline break-all" target="_blank" rel="noopener noreferrer">
-      {SOURCE_URL}
-    </a>
   );
 }
