@@ -20,6 +20,10 @@
     {
       "selector": "NavLink",
       "as": "li"
+    },
+    {
+      "selector": "Mercator",
+      "as": "g"
     }
   ],
   "overrideMode": "merge",
